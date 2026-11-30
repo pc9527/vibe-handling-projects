@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="tp-manifest.webmanifest">
+<link rel="apple-touch-icon" href="tp-icons/apple-touch-icon.png">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="A single-file web teleprompter. Paste a script, tap to scroll, and read it on a phone, tablet, or computer. Works offline.">
+<title>Teleprompter</title>
+<style>
+  :root {
+    --bg: #000; --fg: #fff; --ph: #ffd54a; --cue: #ffa94d;
+    --tool-bg: rgba(255,255,255,.12); --tool-bd: rgba(255,255,255,.2);
+    --panel: #111; --acc: #4dabf7;
+  }
+  body.light {
+    --bg: #f4f4f4; --fg: #111; --ph: #b36b00; --cue: #a4560a;
+    --tool-bg: rgba(0,0,0,.08); --tool-bd: rgba(0,0,0,.22);
+    --panel: #e9e9e9; --acc: #1971c2;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "PingFang SC", "Helvetica Neue", Arial, sans-serif; }
+  body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; overscroll-behavior: none; }
+
+  /* Script area */
+  #view { position: fixed; inset: 0; overflow: hidden; touch-action: none; cursor: pointer; }
+  #guide { position: fixed; left: 0; right: 0; top: 35%; height: 1px; background: var(--fg); opacity: .14; pointer-events: none; }
+  #progress { position: fixed; left: 0; top: env(safe-area-inset-top, 0px); height: 3px; width: 0; background: var(--acc); pointer-events: none; }
+  #prompt { position: absolute; left: 0; right: 0; top: 0; padding: 35vh 0 65vh; will-change: transform; }
+  #text { max-width: 17.5em; margin: 0 auto; padding: 0 .6em; font-size: var(--fs); line-height: 1.45; font-weight: 500; }
+  #text p { margin: 0 0 .55em; }
+  #text .cue { font-size: .62em; line-height: 1.35; font-weight: 700; color: var(--cue); margin: 1.1em 0 .9em; }
+  #text .gap { height: .5em; }
+  #text .ph { color: var(--ph); font-weight: 800; }
+
+  /* Countdown */
+  #count { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    font-size: 30vmin; font-weight: 800; pointer-events: none; background: rgba(0,0,0,.25); }
+  #count.on { display: flex; }
+
+  /* Mirror mode: the device sits under the glass of a mirror teleprompter. Text, toolbar and countdown are flipped left to right, so they read correctly in the mirror. The editor is not flipped. */
+  body.mirror #text { transform: scaleX(-1); }
+  body.mirror #tools { transform: translateX(-50%) scaleX(-1); }
+  body.mirror #count { transform: scaleX(-1); }
+
+  /* Small message shown when a remote key is used. Placed near the top, away from the reading line. */
+  #toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 9vh); transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 999px; background: rgba(0,0,0,.8); border: 1px solid rgba(255,255,255,.28);
+    color: #fff; font-size: 18px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+  #toast.on { opacity: .92; }
+  body.mirror #toast { transform: translateX(-50%) scaleX(-1); }
+
+  /* Remote settings panel */
+  #learnBox { min-height: 84px; display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 12px; border-radius: 10px; border: 2px dashed rgba(128,128,128,.6); font-size: 18px; line-height: 1.5; }
+  #learnBox.wait { border-color: var(--acc); color: var(--acc); }
+  #learnBox code { font: 14px Menlo, monospace; opacity: .75; }
+  .act { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; }
+  .act:nth-child(odd) { background: rgba(128,128,128,.14); }
+  .act .nm { flex: 1; text-align: left; font-size: 17px; }
+  .act .ky { min-width: 6em; text-align: center; font-size: 15px; opacity: .85; }
+  button.acc { border-color: var(--acc); color: var(--acc); }
+
+  /* Toolbar */
+  #tools { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 1100px;
+    padding: 18px 12px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 8px;
+    align-items: center; justify-content: center; transition: opacity .25s;
+    background: linear-gradient(transparent, rgba(0,0,0,.88) 40%); }
+  body.light #tools { background: linear-gradient(transparent, rgba(255,255,255,.92) 40%); }
+  #tools.hide { opacity: 0; pointer-events: none; }
+  button, select { font: inherit; font-size: 15px; color: var(--fg); background: var(--tool-bg);
+    border: 1px solid var(--tool-bd); border-radius: 10px; padding: 8px 12px; min-height: 40px; touch-action: manipulation; }
+  button:active { filter: brightness(1.4); }
+  body.light button:active { filter: brightness(.85); }
+  button.big { min-width: 64px; font-size: 20px; }
+  button.on { border-color: var(--acc); color: var(--acc); }
+  .grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .lab { font-size: 14px; opacity: .75; }
+  .val { min-width: 2.2em; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 130px; accent-color: var(--acc); min-height: 40px; touch-action: pan-x; }
+  #info { width: 100%; text-align: center; font-size: 13px; opacity: .75; font-variant-numeric: tabular-nums; }
+
+  /* Editor and remote layers */
+  #editor, #remote { position: fixed; inset: 0; background: var(--panel); color: var(--fg); display: flex; flex-direction: column;
+    gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+  #remote { overflow-y: auto; touch-action: pan-y; }
+  #editor[hidden], #remote[hidden] { display: none; }
+  .edrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+  .hint { font-size: 13px; opacity: .75; width: 100%; text-align: center; }
+  #ta { flex: 1; width: 100%; font: 16px/1.5 -apple-system, "PingFang SC", sans-serif; padding: 12px; border-radius: 10px;
+    border: 1px solid rgba(128,128,128,.5); background: var(--bg); color: var(--fg);
+    -webkit-user-select: text; user-select: text; resize: none; touch-action: auto; }
+</style>
+</head>
+<body>
+
+<div id="view"><div id="prompt"><div id="text"></div></div></div>
+<div id="guide"></div>
+<div id="progress"></div>
+<div id="count"></div>
+<div id="toast"></div>
+
+<div id="tools">
+  <div class="grp"><select id="sel" aria-label="Switch script"></select></div>
+  <div class="grp">
+    <button id="btnPlay" class="big" aria-label="Play">▶</button>
+    <button id="btnTop" class="big" aria-label="Back to top">⤒</button>
+  </div>
+  <div class="grp">
+    <span class="lab">Speed</span>
+    <button id="spdDown" aria-label="Slower">−</button>
+    <input id="spd" type="range" min="5" max="80" step="1" aria-label="Speed">
+    <button id="spdUp" aria-label="Faster">+</button>
+    <span id="spdVal" class="val"></span>
+  </div>
+  <div class="grp">
+    <span class="lab">Text size</span>
+    <button id="fontDown" aria-label="Smaller text">A−</button>
+    <button id="fontUp" aria-label="Larger text">A+</button>
+  </div>
+  <div class="grp">
+    <select id="cd" aria-label="Countdown">
+      <option value="0">Countdown off</option>
+      <option value="3">Countdown 3 s</option>
+      <option value="5">Countdown 5 s</option>
+      <option value="10">Countdown 10 s</option>
+    </select>
+    <button id="btnMirror" aria-label="Mirror" aria-pressed="false">Mirror</button>
+    <button id="btnRemote">Remote</button>
+    <button id="btnEdit">Edit</button>
+    <button id="btnTheme" aria-label="Switch theme">◐</button>
+    <button id="btnFull" aria-label="Fullscreen">⛶</button>
+  </div>
+  <div id="info"></div>
+  <div class="hint">Tap the screen to play or pause. While paused, drag up or down to look around.</div>
+</div>
+
+<div id="editor" hidden>
+  <div class="edrow"><b id="edTitle"></b></div>
+  <div class="hint">One sentence per line. A whole line in (( )) is a stage cue and is not read aloud. [ ] marks a placeholder. Put the real content in before you record.</div>
+  <textarea id="ta" aria-label="Script text" spellcheck="false"></textarea>
+  <div class="edrow">
+    <button id="edSave" class="big">Save</button>
+    <button id="edImport">Import file</button>
+    <button id="edReset">Restore original</button>
+    <button id="edCancel">Cancel</button>
+  </div>
+  <input id="file" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+</div>
+
+<div id="remote" hidden>
+  <div class="edrow"><b>Bluetooth remote</b></div>
+  <div class="hint">First pair the remote in your iPad's Settings. Then click Assign next to an action and press the key on the remote you want to use for it. You only do this once.</div>
+  <div id="learnBox"><div id="learnMsg">No key pressed yet</div></div>
+  <div id="actList"></div>
+  <div class="hint">These keys work without assigning anything: Space, Enter, and Page Down play or pause. Hold ↑ or ↓ to scroll; a quick press moves two lines. ← and → page back and forward. To change the speed from keys, click Assign on "Faster" and "Slower" below and press the keys you want.</div>
+  <div class="edrow">
+    <button id="remoteClear">Clear assigned keys</button>
+    <button id="remoteClose">Close</button>
+  </div>
+</div>
+
+<script>
+// ============ Built-in scripts go here. To add one: add an entry to BUILTIN, then put its key in ORDER. ============
+// One sentence per line. A whole line in (( )) is a stage cue and is not read. [ ] is a placeholder.
+const BUILTIN = {
+  demo: {
+    name: 'Demo · How this teleprompter works',
+    text: `((A line wrapped in double parentheses is a stage cue. It is not read aloud. Tap the screen to start.))
+
+This is a demo script.
+Tap anywhere to start scrolling. Tap again to pause.
+While it is paused, drag up or down to look around.
+((The toolbar hides itself about two and a half seconds after you press play. Tap once to pause and bring it back.))
+Use the toolbar to change the speed, the text size, and the countdown.
+Words in square brackets, like [YOUR NAME], are placeholders. They show in yellow.
+To load your own script, open the editor and paste it in, or import a text file.
+One sentence per line reads best.
+That is everything. Have a good take.`
+  },
+
+  custom: { name: 'Custom', text: '' },
+};
+const ORDER = ['demo', 'custom'];
+
+// ============ The teleprompter itself is below. You rarely need to change it. ============
+const $ = s => document.querySelector(s);
+const view = $('#view'), prompt = $('#prompt'), text = $('#text'), tools = $('#tools');
+const progress = $('#progress'), count = $('#count');
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+const parse = s => { try { return JSON.parse(s) || {}; } catch (e) { return {}; } };
+
+let S = Object.assign({ key: 'demo', speed: 32, font: 40, cd: 3, theme: 'dark', mirror: false, remote: {} }, parse(store.get('tp.settings')));
+if (!ORDER.includes(S.key)) S.key = 'demo';
+if (!S.remote || typeof S.remote !== 'object') S.remote = {};   // Keys assigned to the remote: key id → action
+const save = () => store.set('tp.settings', JSON.stringify(S));
+const getText = key => (key === 'custom' ? (store.get('tp.script.custom') || '') : (store.get('tp.script.' + key) ?? BUILTIN[key].text));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+let offset = 0, maxOffset = 0, playing = false, counting = false, editing = false;
+let raf = 0, timer = 0, baseOffset = 0, startAt = 0, lastInfo = 0, cdTimer = 0, hideTimer = 0, showTimer = 0, learnTimer = 0, lock = null;
+
+function render() {
+  const lines = getText(S.key).replace(/\r/g, '').split('\n');
+  let html = '', gap = true;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { if (!gap) { html += '<div class="gap"></div>'; gap = true; } continue; }
+    gap = false;
+    if (/^\(\(.*\)\)$/.test(line)) { html += '<p class="cue">' + esc(line) + '</p>'; continue; }
+    html += '<p>' + esc(line).replace(/\[([^\]]+)\]/g, '<span class="ph">[$1]</span>') + '</p>';
+  }
+  if (!html) html = '<p class="cue">((This script is empty. Tap "Edit" below and paste your script in.))</p>';
+  text.innerHTML = html;
+  refreshSel();
+  measure(false);
+}
+
+function refreshSel() {
+  const sel = $('#sel');
+  sel.innerHTML = ORDER.map(k => {
+    const edited = store.get('tp.script.' + k) !== null;
+    return '<option value="' + k + '"' + (k === S.key ? ' selected' : '') + '>' +
+      esc(BUILTIN[k].name + (edited ? ' ✎' : '')) + '</option>';
+  }).join('');
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+function measure(keepRatio) {
+  const r = maxOffset > 0 ? offset / maxOffset : 0;
+  maxOffset = Math.max(0, prompt.offsetHeight - view.clientHeight);
+  offset = keepRatio ? r * maxOffset : 0;
+  if (playing) rebase();
+  apply();
+  info();
+}
+function apply() {
+  prompt.style.transform = 'translate3d(0,' + (-offset) + 'px,0)';
+  progress.style.width = (maxOffset > 0 ? offset / maxOffset * 100 : 0) + '%';
+}
+function info() {
+  const body = getText(S.key).replace(/\r/g, '').split('\n').filter(l => !/^\(\(.*\)\)$/.test(l.trim())).join('\n');
+  const cjk = (body.match(/[\u3400-\u9fff]/g) || []).length;
+  const words = (body.replace(/[\u3400-\u9fff]/g, ' ').match(/[A-Za-z0-9'’\-]+/g) || []).length;
+  const n = cjk + words, unit = cjk > n * 0.3 ? 'chars' : 'words';
+  const v = S.speed * (S.font / 40);   // Keeps the reading pace when the text size changes
+  const fmt = sec => { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+  $('#info').textContent = 'Total ' + fmt(maxOffset / v) + ' · Left ' + fmt((maxOffset - offset) / v) + ' · About ' + n + ' ' + unit;
+}
+
+// Position comes from elapsed time, not a per-frame sum: dropped frames or throttling never make it fall behind
+function rebase() { baseOffset = offset; startAt = performance.now(); }
+function tick() {
+  if (!playing || document.hidden) return;
+  const now = performance.now();
+  offset = baseOffset + S.speed * (S.font / 40) * (now - startAt) / 1000;
+  if (offset >= maxOffset) { offset = maxOffset; apply(); pause(); return; }
+  apply();
+  if (now - lastInfo > 500) { lastInfo = now; info(); }
+}
+function loop() {
+  if (!playing) return;
+  tick();
+  raf = requestAnimationFrame(loop);
+}
+function play() {
+  if (maxOffset <= 0) return;
+  endScrollAll(false);
+  playing = true; rebase();
+  $('#btnPlay').textContent = '❚❚'; $('#btnPlay').setAttribute('aria-label', 'Pause');
+  wake(true);
+  raf = requestAnimationFrame(loop);
+  clearInterval(timer); timer = setInterval(tick, 100);   // Backup timer, in case animation frames stop
+  clearTimeout(hideTimer); hideTimer = setTimeout(() => tools.classList.add('hide'), 2500);
+  clearTimeout(showTimer);
+}
+function pause(quiet) {
+  playing = false; cancelAnimationFrame(raf); clearInterval(timer);
+  $('#btnPlay').textContent = '▶'; $('#btnPlay').setAttribute('aria-label', 'Play');
+  // When paused from the remote, the toolbar stays away for 4 seconds so it does not show up on the glass in front of the camera.
+  if (quiet) showLater();
+  else { clearTimeout(showTimer); tools.classList.remove('hide'); }
+  info(); wake(false);
+}
+function showLater() {
+  clearTimeout(showTimer);
+  showTimer = setTimeout(() => { if (!playing && !counting && !editing && !remoteOpen && !manual) tools.classList.remove('hide'); }, 4000);
+}
+function startCountdown() {
+  const n = S.cd | 0;
+  if (!n) { play(); return; }
+  counting = true; tools.classList.add('hide');
+  let k = n; count.textContent = k; count.classList.add('on');
+  cdTimer = setInterval(() => { if (--k <= 0) { stopCount(); play(); } else count.textContent = k; }, 1000);
+}
+function stopCount() { clearInterval(cdTimer); cdTimer = 0; counting = false; count.classList.remove('on'); count.textContent = ''; }
+function cancelCount() { stopCount(); tools.classList.remove('hide'); }
+function toggle(quiet) {
+  if (counting) { cancelCount(); return; }
+  if (playing) { pause(quiet); return; }
+  if (offset >= maxOffset && maxOffset > 0) offset = 0;   // Tapping at the end starts over from the top
+  startCountdown();
+}
+
+async function wake(on) {
+  try {
+    if (on) { if (!lock && 'wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); }
+    else if (lock) { await lock.release(); lock = null; }
+  } catch (e) { lock = null; }
+}
+document.addEventListener('visibilitychange', () => {
+  // Stop when the page is hidden, so it does not jump far ahead when you come back
+  if (document.visibilityState !== 'visible') { endScrollAll(false); if (counting) cancelCount(); if (playing) pause(); }
+});
+
+function setSpeed(v) {
+  S.speed = clamp(Math.round(v), 5, 80);
+  if (playing) rebase();
+  $('#spd').value = S.speed; $('#spdVal').textContent = S.speed;
+  info(); save();
+}
+function setFont(v) {
+  S.font = clamp(v, 26, 72);
+  document.documentElement.style.setProperty('--fs', S.font + 'px');
+  measure(true); save();
+}
+function setKey(key) {
+  pause(); stopCount();
+  S.key = key; save(); render();
+}
+
+// Tap: play or pause. Drag while paused: look around.
+let pd = null, dragged = false;
+view.addEventListener('pointerdown', e => { pd = { y: e.clientY, off: offset }; dragged = false; });
+view.addEventListener('pointermove', e => {
+  if (!pd || playing || counting || editing) return;
+  const dy = e.clientY - pd.y;
+  if (Math.abs(dy) > 12) dragged = true;
+  if (dragged) { offset = clamp(pd.off - dy, 0, maxOffset); apply(); }
+});
+view.addEventListener('pointerup', () => {
+  if (!pd) return;
+  const wasDrag = dragged; pd = null;
+  if (wasDrag || editing) return;
+  toggle();
+});
+view.addEventListener('pointercancel', () => { pd = null; });
+
+$('#btnPlay').onclick = () => toggle(false);
+$('#btnTop').onclick = () => { pause(); stopCount(); offset = 0; apply(); info(); };
+$('#spd').oninput = e => setSpeed(+e.target.value);
+$('#spdDown').onclick = () => setSpeed(S.speed - 1);
+$('#spdUp').onclick = () => setSpeed(S.speed + 1);
+$('#fontDown').onclick = () => setFont(S.font - 4);
+$('#fontUp').onclick = () => setFont(S.font + 4);
+$('#cd').onchange = e => { S.cd = +e.target.value; save(); };
+$('#sel').onchange = e => setKey(e.target.value);
+
+$('#btnTheme').onclick = () => {
+  S.theme = S.theme === 'dark' ? 'light' : 'dark';
+  document.body.classList.toggle('light', S.theme === 'light'); save();
+};
+$('#btnMirror').onclick = () => {
+  S.mirror = !S.mirror; save(); setMirror();
+};
+function setMirror() {
+  document.body.classList.toggle('mirror', !!S.mirror);
+  $('#btnMirror').classList.toggle('on', !!S.mirror);
+  $('#btnMirror').setAttribute('aria-pressed', String(!!S.mirror));
+}
+$('#btnFull').onclick = async () => {
+  const el = document.documentElement;
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen());
+  } catch (e) {}
+};
+if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) $('#btnFull').hidden = true;
+
+// Editor
+function openEditor() {
+  pause(); stopCount(); editing = true;
+  $('#ta').value = getText(S.key);
+  $('#edTitle').textContent = BUILTIN[S.key].name;
+  $('#edReset').hidden = (S.key === 'custom');
+  $('#editor').hidden = false;
+}
+function closeEditor() { editing = false; $('#editor').hidden = true; }
+function useKey(key) { S.key = key; save(); refreshSel(); $('#edTitle').textContent = BUILTIN[key].name; $('#edReset').hidden = (key === 'custom'); }
+$('#btnEdit').onclick = openEditor;
+$('#edSave').onclick = () => { store.set('tp.script.' + S.key, $('#ta').value); closeEditor(); render(); };
+$('#edCancel').onclick = closeEditor;
+$('#edReset').onclick = () => { store.del('tp.script.' + S.key); closeEditor(); render(); };
+$('#edImport').onclick = () => $('#file').click();
+$('#file').onchange = e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { if (S.key !== 'custom') useKey('custom'); $('#ta').value = String(r.result || ''); };
+  r.readAsText(f);
+};
+
+// Keyboard and Bluetooth remotes. Most presenter clickers and teleprompter remotes act as a keyboard on the iPad, so all they send is key presses.
+const ACTIONS = { toggle: 'Play / pause', scrollUp: 'Hold to scroll back', scrollDown: 'Hold to scroll forward', faster: 'Faster', slower: 'Slower', back: 'Page back', forward: 'Page forward', top: 'Back to top' };
+const DEFAULT_KEYS = {   // Always active, no assigning needed. Keys assigned to the remote are stored in S.remote and win over these.
+  Space: 'toggle', Enter: 'toggle', NumpadEnter: 'toggle', PageDown: 'toggle',
+  ArrowUp: 'scrollUp', ArrowDown: 'scrollDown',
+  ArrowLeft: 'back', PageUp: 'back', ArrowRight: 'forward', Home: 'top',
+};
+const KEY_NAMES = { Space: 'Space', Enter: 'Enter', NumpadEnter: 'Enter', PageDown: 'Page Down', PageUp: 'Page Up',
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Home: 'Home' };
+const keyId = e => (e.code && e.code !== 'Unidentified') ? e.code : 'k' + e.keyCode;   // Fall back to keyCode when there is no code
+const keyName = e => KEY_NAMES[keyId(e)] || e.key || e.code || ('Key code ' + e.keyCode);
+const idName = id => KEY_NAMES[id] || (/^Key[A-Z]$/.test(id) ? id.slice(3).toLowerCase() : /^Digit\d$/.test(id) ? id.slice(5) : id);
+const keyInfo = e => 'key: ' + (e.key || '(none)') + ' · code: ' + (e.code || '(none)') + ' · keyCode: ' + e.keyCode;
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('on'), 1200);
+}
+// Hold ↑ or ↓ to scroll manually; it stops on release. A quick press moves at least two lines, or you would not see it move.
+let manual = null, manualRaf = 0, manualTimer = 0;
+function startScroll(dir, id) {
+  pause(true); stopCount();
+  clearTimeout(showTimer); tools.classList.add('hide');
+  manual = { dir, id, t0: performance.now(), last: performance.now(), moved: 0 };
+  cancelAnimationFrame(manualRaf); clearInterval(manualTimer);
+  manualRaf = requestAnimationFrame(scrollLoop); manualTimer = setInterval(scrollTick, 100);
+}
+function scrollLoop() { if (!manual) return; scrollTick(); manualRaf = requestAnimationFrame(scrollLoop); }
+function scrollTick() {
+  if (!manual || document.hidden) return;
+  const now = performance.now(), dt = Math.min(0.2, (now - manual.last) / 1000); manual.last = now;
+  const step = S.speed * (S.font / 40) * 3 * dt;   // Three times the auto-scroll speed, so scrolling back to find a spot is quick
+  manual.moved += step;
+  offset = clamp(offset + manual.dir * step, 0, maxOffset);
+  apply(); info();
+}
+function endScrollAll(showBar) {
+  const m = manual; manual = null;
+  cancelAnimationFrame(manualRaf); clearInterval(manualTimer);
+  if (m && performance.now() - m.t0 < 250 && m.moved < S.font * 2.9) {   // Quick press (under 0.25 s): top up to two lines. A long press gets no top-up, so there is no extra jump on release
+    offset = clamp(offset + m.dir * (S.font * 2.9 - m.moved), 0, maxOffset);
+    apply(); info();
+  }
+  if (showBar) showLater();
+}
+addEventListener('blur', () => { if (manual) endScrollAll(true); });   // Treat losing focus as a release
+
+function doAction(a, e) {
+  if (a === 'scrollUp' || a === 'scrollDown') { startScroll(a === 'scrollDown' ? 1 : -1, keyId(e)); return; }
+  if (a === 'toggle') toggle(true);
+  else if (a === 'faster') { setSpeed(S.speed + 1); toast('Speed ' + S.speed); }
+  else if (a === 'slower') { setSpeed(S.speed - 1); toast('Speed ' + S.speed); }
+  else if (a === 'back' || a === 'forward') {
+    pause(true); stopCount();
+    offset = clamp(offset + (a === 'forward' ? 1 : -1) * view.clientHeight * 0.8, 0, maxOffset);
+    apply(); info(); toast(ACTIONS[a]);
+  } else if (a === 'top') { pause(true); stopCount(); offset = 0; apply(); info(); toast(ACTIONS[a]); }
+}
+
+// Drop focus after a toolbar button is clicked, or a Space from the remote would click that button again
+tools.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+
+// Remote settings panel
+let remoteOpen = false, learnAction = null;
+function renderRemote() {
+  $('#actList').innerHTML = Object.keys(ACTIONS).map(a => {
+    const hit = Object.keys(S.remote).find(k => S.remote[k] === a);
+    const on = learnAction === a;
+    return '<div class="act"><span class="nm">' + ACTIONS[a] + '</span><span class="ky">' +
+      esc(hit ? idName(hit) : 'Not assigned') + '</span>' +
+      '<button class="rec' + (on ? ' acc' : '') + '" data-act="' + a + '">' + (on ? 'Press a key…' : 'Assign') + '</button></div>';
+  }).join('');
+  $('#actList').querySelectorAll('.rec').forEach(b => { b.onclick = () => startLearn(b.dataset.act); });
+  $('#learnBox').classList.toggle('wait', !!learnAction);
+}
+function startLearn(a) {
+  learnAction = a; renderRemote();
+  $('#learnMsg').innerHTML = 'Press a key on the remote…<br><code>Cancels if no key is pressed within 10 seconds</code>';
+  clearTimeout(learnTimer);
+  learnTimer = setTimeout(() => {
+    learnAction = null; renderRemote();
+    $('#learnMsg').innerHTML = 'No key received.<br><code>This may be a volume or media key, which a web page cannot see. Try another key.</code>';
+  }, 10000);
+}
+function learnKey(e) {
+  e.preventDefault();
+  const a = learnAction, id = keyId(e);
+  learnAction = null; clearTimeout(learnTimer);
+  if (e.key === 'Escape') { renderRemote(); $('#learnMsg').textContent = 'Canceled'; return; }
+  for (const k of Object.keys(S.remote)) if (k === id) delete S.remote[k];   // One key, one action
+  S.remote[id] = a; save(); renderRemote();
+  $('#learnMsg').innerHTML = 'Assigned: <b>' + esc(ACTIONS[a]) + '</b> ← ' + esc(keyName(e)) + '<br><code>' + esc(keyInfo(e)) + '</code>';
+}
+function openRemote() {
+  pause(); stopCount(); remoteOpen = true; learnAction = null;
+  $('#remote').hidden = false;
+  $('#learnMsg').innerHTML = 'No key pressed yet. Keys pressed here are only shown, not carried out.';
+  renderRemote();
+}
+function closeRemote() { remoteOpen = false; learnAction = null; clearTimeout(learnTimer); $('#remote').hidden = true; }
+$('#btnRemote').onclick = openRemote;
+$('#remoteClose').onclick = closeRemote;
+$('#remoteClear').onclick = () => { S.remote = {}; save(); renderRemote(); };
+
+document.addEventListener('keydown', e => {
+  if (editing) { if (e.key === 'Escape') closeEditor(); return; }
+  if (remoteOpen) {
+    if (learnAction) { learnKey(e); return; }
+    if (e.key === 'Escape') { e.preventDefault(); closeRemote(); return; }
+    const a = S.remote[keyId(e)] || DEFAULT_KEYS[keyId(e)];
+    $('#learnMsg').innerHTML = 'Key pressed: <b>' + esc(keyName(e)) + '</b> → ' + esc(ACTIONS[a] || 'No action assigned') +
+      '<br><code>' + esc(keyInfo(e)) + '</code>';
+    return;
+  }
+  if (/^(BUTTON|SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const action = S.remote[keyId(e)] || DEFAULT_KEYS[keyId(e)];
+  if (!action) return;
+  e.preventDefault();
+  if (e.repeat) return;   // Holding a key sends a stream of keydown events; only the first one counts
+  doAction(action, e);
+});
+document.addEventListener('keyup', e => {
+  if (manual && manual.id === keyId(e)) endScrollAll(true);   // Stop on release
+});
+
+addEventListener('resize', () => measure(true));
+document.addEventListener('fullscreenchange', () => setTimeout(() => measure(true), 300));
+
+// Startup
+document.documentElement.style.setProperty('--fs', S.font + 'px');
+document.body.classList.toggle('light', S.theme === 'light');
+$('#spd').value = S.speed; $('#spdVal').textContent = S.speed;
+$('#cd').value = String(S.cd);
+setMirror();
+render();
+
+// Offline support. Only on https or localhost. If another app's service worker already controls this page, leave it alone.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+  const held = navigator.serviceWorker.controller;
+  if (!held || /tp-sw\.js$/.test(held.scriptURL)) {
+    fetch('tp-sw.js', { cache: 'no-store' })
+      .then(r => { if (r.ok) return navigator.serviceWorker.register('tp-sw.js'); })
+      .catch(() => {});
+  }
+}
+</script>
+</body>
+</html>

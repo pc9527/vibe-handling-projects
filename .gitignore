@@ -1,0 +1,6 @@
+# NSH build output and Rust targets
+.nsh/
+shots/
+target/
+node_modules/
+.DS_Store
