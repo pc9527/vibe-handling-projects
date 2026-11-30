@@ -58,7 +58,21 @@ Same app, same machine:
 
 `nsh check` type-checks. `nsh test` runs without a window, and the same tests also run in real Mac, Windows, and Linux windows, an iOS simulator, an Android device, and a browser. `nsh package --target macos` makes an app. Each desktop app is packaged on its own system. The web target is a static site.
 
-## 12. How mature is it, and when should I not use it?
+## 12. How do I call a device API, like the gyroscope or the camera?
+
+Checked on December 1, 2026, at version 0.7. NSH has no built-in camera, motion-sensor, location, Bluetooth, or microphone API. Its modules cover the interface, the window, files, networking, updates, and `Haptics` in `nsh/mobile`. There is no general permission-request call either. `AppSettings` in `nsh/mobile` opens the app's page in the system settings, so a user can turn a permission back on.
+
+The docs describe three ways to reach a device API:
+
+1. Write a Rust module. Mark it with `#[native_module("app/native")]` and TSX imports its functions, classes, and components like any other module, with TypeScript declarations generated from the Rust. Rust is compiled into the app and runs with the app's trust. `run_on_main_thread` is there for platform APIs that only work on the main thread. The docs show files, the clipboard, and sign-in as examples, not a sensor.
+2. Register a native component. The app that embeds NSH registers a view by name, any `UIView` on iOS or `android.view.View` on Android, a camera preview for instance. TSX declares it with `nativeComponent()`, passes props, and receives events. Imperative calls go through the element's ref. The app's own Rust crate can register components too. A name nothing registered renders an empty view.
+3. Use a web view. Pages in a WebView can call `getUserMedia` for the microphone and the camera, with the matching capability and a secure context.
+
+What an app may reach is listed as capabilities: which hosts it may fetch from, which pages a web view may show, whether it may change the status bar. A standalone app that declares none is unrestricted. A signed package delivered at run time may do only what it lists. Rust code and the host's native components are outside that list.
+
+One pattern to know: you can import `nsh/mobile` on every platform, so one bundle runs everywhere. Where something doesn't exist, a call returns at once or rejects with `ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`.
+
+## 13. How mature is it, and when should I not use it?
 
 It was open-sourced in October 2026. It is at version 0.7, one company drives it, and the license is Apache 2.0. The components are the mobile set. Desktop controls and a third-party ecosystem are not there yet.
 
@@ -80,4 +94,4 @@ Measured figures are from December 1, 2026, on one Apple Silicon Mac. "Not measu
 | Backed by | Meta | Meta | Longbridge, a brokerage in Singapore | egoist, one developer |
 | License | MIT | MIT | Apache 2.0 | MIT |
 
-Sources: nsh.dev (docs, architecture, platforms, comparison), github.com/longbridge/nsh, github.com/egoist/mygo, and a local build of the teleprompter in `teleprompter-nsh/` and of Vite 8.4 with React 19.3.
+Sources: nsh.dev (docs, modules, architecture, platforms, comparison, rust, native components, sandbox and capabilities), github.com/longbridge/nsh, github.com/egoist/mygo, and a local build of the teleprompter in `teleprompter-nsh/` and of Vite 8.4 with React 19.3.

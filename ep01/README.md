@@ -23,7 +23,7 @@ Reference implementations are in [`teleprompter-web/`](teleprompter-web/) and [`
 
 ## Questions before you try it
 
-Twelve short answers a front-end developer asks before trying NSH, plus a table comparing React, React Native, NSH, and MyGo: [qa.md](qa.md).
+Thirteen short answers a front-end developer asks before trying NSH, plus a table comparing React, React Native, NSH, and MyGo: [qa.md](qa.md).
 
 ## Sources
 

@@ -26,7 +26,7 @@ If your agent can't open links, open `AGENT.md` yourself and paste the whole fil
 
 ## Comparisons
 
-React, React Native, NSH, and MyGo side by side, with build times and output sizes measured on one machine, and twelve short questions about starting with NSH: [ep01/qa.md](ep01/qa.md).
+React, React Native, NSH, and MyGo side by side, with build times and output sizes measured on one machine, and thirteen short questions about starting with NSH: [ep01/qa.md](ep01/qa.md).
 
 ## Code in this repository
 
