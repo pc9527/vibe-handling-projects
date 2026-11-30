@@ -22,9 +22,13 @@ If your agent can't open links, open `AGENT.md` yourself and paste the whole fil
 
 | Folder | Episode | The experiment |
 |---|---|---|
-| [`ep01/`](ep01/) | The Vue vs React War Is Over. Electron Won't Die. Now a Stockbroker Has a Framework. | Build a small teleprompter on NSH and run it on more than one platform |
+| [`ep01/`](ep01/) | The Vue vs React War Is Over. Electron Won't Die. Now a Stockbroker Has a Framework. | Build a small teleprompter on NSH and run it on more than one platform. [Q&A](ep01/qa.md) |
 
-## Apps in this repository
+## Comparisons
+
+React, React Native, NSH, and MyGo side by side, with build times and output sizes measured on one machine, and twelve short questions about starting with NSH: [ep01/qa.md](ep01/qa.md).
+
+## Code in this repository
 
 | Folder | What it is | Runs on |
 |---|---|---|

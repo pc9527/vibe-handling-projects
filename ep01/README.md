@@ -21,6 +21,10 @@ You can read [AGENT.md](AGENT.md) first. It asks the agent to build a small tele
 
 Reference implementations are in [`teleprompter-web/`](teleprompter-web/) and [`teleprompter-nsh/`](teleprompter-nsh/).
 
+## Questions before you try it
+
+Twelve short answers a front-end developer asks before trying NSH, plus a table comparing React, React Native, NSH, and MyGo: [qa.md](qa.md).
+
 ## Sources
 
 Every number quoted in the episode is listed in [sources.md](sources.md).
