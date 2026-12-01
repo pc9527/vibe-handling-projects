@@ -14,12 +14,14 @@ Checked on December 1, 2026. Figures marked "self-reported" come from the compan
 
 - "Native is now the future of mobile at Shopify", September 10, 2026. "We are making this change because agents have reduced the advantages of sharing implementation, while the advantages of building for each platform remain." https://shopify.engineering/back-to-native
 - "How we rebuilt the Shopify app in 12 weeks", November 10, 2026. "Thirty engineers just rebuilt the Shopify app from React Native to Swift and Kotlin in 12 weeks." "Agents wrote most of the code." 300+ screens. Android launch 1.71 s to 0.87 s. iOS peak memory 730 MB to 190 MB. Android crash-free sessions 99.66% to 99.98%. https://shopify.engineering/shopify-app-rebuild
+- "Three hundred and sixty engineer-weeks" is derived: thirty engineers times twelve weeks. Shopify does not state that figure.
 - The other side: Flutter's blog, May 18, 2026, argues separate native apps "scale poorly" with LLMs. https://flutter.dev/blog/flutters-multiplatform-value-for-agentic-development
 
 ## Electron is still here
 
 - Claude desktop is an Electron app. Boris Cherny, Claude Code team, on Hacker News, February 21, 2026: "Some of the engineers working on the app worked on Electron back in the day, so preferred building non-natively. It's also a nice way to share code so we're guaranteed that features across web and desktop have the same look and feel. Finally, Claude is great at it." https://news.ycombinator.com/item?id=47106368
 - OpenCode Desktop moved from Tauri to Electron, April 19, 2026: "Tauri uses WebKit on macOS and Linux, which not only has worse performance than Chromium when rendering our app but also has minor inconsistencies with it, especially around styles." https://dev.to/brendonovich/moving-opencode-desktop-to-electron-4hip
+- The OpenCode quote "a trade-off we're willing to make" answers the question "Doesn't Electron produce larger app bundles than Tauri?". It is about bundle size. Neither OpenCode nor the Anthropic engineer put a number on what they saved, and the episode says so.
 - WatchMe moved the other way, Electron to Tauri, September 11, 2026, and found the agent had verified in Chromium while the app runs in WKWebView. https://dev.to/hamdi_laadhari/from-289-mb-to-15-mb-what-migrating-from-electron-to-tauri-actually-cost-n46
 - Tauri 3.0 alpha adds a bundled Chromium option: "every user runs the same Chromium version on Windows, macOS, and Linux, and you choose which one." https://v3.tauri.app/develop/cef
 - npm weekly downloads for the week of November 15. Electron: 843,650 (2024), 1,712,931 (2025), 12,895,664 (2026). Tauri CLI: 83,348, 198,693, 4,829,613. CI installs count. https://api.npmjs.org/downloads
@@ -35,7 +37,8 @@ Checked on December 1, 2026. Figures marked "self-reported" come from the compan
 - Comparison with React Native, Flutter, Electron and Tauri. The docs say "NSH's components are the mobile set". https://nsh.dev/docs/comparison
 - "Longbridge builds NSH for its own clients. The first need was a plugin layer for the mobile client." https://nsh.dev/docs
 - Repository facts, GitHub API, December 1, 2026: created October 14, 2026. 13 releases. v0.7.2 on November 27. 3,708 stars. 2,862 commits. The top two authors made 1,603 of them (huacnlee 983, madcodelife 620). License Apache-2.0. https://github.com/longbridge/nsh
-- Performance numbers on nsh.dev (first frame about 1 ms, web version 1.1 MB) are self-measured. A separate build of a small teleprompter measured a 1.3 MB first screen for the web version.
+- Performance numbers on nsh.dev (first frame about 1 ms, web version 1.1 MB) are self-measured.
+- The size comparison in the episode, measured on December 1, 2026 on one machine: the web version of a small teleprompter built on NSH has a first screen of 1.26 MB with brotli. A stock Vite 8.4 and React 19.3 hello world ships 69 KB of gzipped JavaScript, 267 KB in total. The compression differs, and brotli is the smaller of the two, so the comparison does not disadvantage NSH. About eighteen times.
 
 ## Who pays
 
