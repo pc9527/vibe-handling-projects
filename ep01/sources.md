@@ -37,6 +37,8 @@ Checked on December 1, 2026. Figures marked "self-reported" come from the compan
 - Comparison with React Native, Flutter, Electron and Tauri. The docs say "NSH's components are the mobile set". https://nsh.dev/docs/comparison
 - "Longbridge builds NSH for its own clients. The first need was a plugin layer for the mobile client." https://nsh.dev/docs
 - Repository facts, GitHub API, December 1, 2026: created October 14, 2026. 13 releases. v0.7.2 on November 27. 3,708 stars. 2,862 commits. The top two authors made 1,603 of them (huacnlee 983, madcodelife 620). License Apache-2.0. https://github.com/longbridge/nsh
+- Google's A2UI 1.0 (November 17, 2026) added A2UI Express, a compact syntax, because standard JSON "carries heavy syntactic overhead" and "every output token adds latency". https://flutter.dev/blog/a2ui-launch
+- The five points in the closing: docs served as plain text for models and one command line for the whole loop (https://nsh.dev/docs), headless `nsh test` (https://nsh.dev/docs/testing-and-trace.md), signed packages and the sandbox (https://nsh.dev/docs/signed-packages.md, https://nsh.dev/docs/sandbox-and-capabilities.md), and the app owning its own visual design (https://nsh.dev/docs).
 - Performance numbers on nsh.dev (first frame about 1 ms, web version 1.1 MB) are self-measured.
 - The size comparison in the episode, measured on December 1, 2026 on one machine: the web version of a small teleprompter built on NSH has a first screen of 1.26 MB with brotli. A stock Vite 8.4 and React 19.3 hello world ships 69 KB of gzipped JavaScript, 267 KB in total. The compression differs, and brotli is the smaller of the two, so the comparison does not disadvantage NSH. About eighteen times.
 
